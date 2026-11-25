@@ -1,0 +1,10 @@
+{
+  "name": "ClearField",
+  "description": "Transparent sales call recording, prospect research, simple AI prompts, and clear pricing for Android and desktop.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
