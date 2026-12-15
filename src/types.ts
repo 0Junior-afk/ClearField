@@ -1,17 +1,63 @@
-export type AppTab = "record" | "library" | "research" | "pricing";
+export type AppTab = "reveal" | "roster" | "audit" | "pricing";
 
-export type PromptPresetId =
-  | "summary"
-  | "followup_email"
-  | "objections"
-  | "bant_check"
-  | "custom";
+export interface Agent {
+  id: string;
+  name: string;
+  team: string;
+  role: string;
+  createdAt: string;
+}
 
-export interface PromptPreset {
-  id: Exclude<PromptPresetId, "custom">;
-  label: string;
-  shortDesc: string;
-  promptPreview: string;
+export interface ReportedEntry {
+  id: string;
+  agentId: string;
+  periodLabel: string;
+  reportedHours: number;
+  reportedTickets: number;
+  note: string;
+  createdAt: string;
+}
+
+export interface ProofEntry {
+  id: string;
+  agentId: string;
+  periodLabel: string;
+  verifiedHours: number;
+  verifiedTickets: number;
+  qaPassRate: number;
+  evidenceNote: string;
+  createdAt: string;
+}
+
+export interface AgentGap {
+  agent: Agent;
+  reportedHours: number;
+  verifiedHours: number;
+  reportedTickets: number;
+  verifiedTickets: number;
+  hoursGap: number;
+  ticketsGap: number;
+  avgQaPassRate: number;
+  proofRatio: number;
+  hasProof: boolean;
+}
+
+export interface TeamReveal {
+  periodLabel: string;
+  gaps: AgentGap[];
+  totals: {
+    reportedHours: number;
+    verifiedHours: number;
+    reportedTickets: number;
+    verifiedTickets: number;
+    hoursGap: number;
+    ticketsGap: number;
+    avgProofRatio: number;
+    avgQaPassRate: number;
+    verifiedAgents: number;
+    agentCount: number;
+  };
+  biggestHidden: AgentGap | null;
 }
 
 export interface TokenUsage {
@@ -20,51 +66,14 @@ export interface TokenUsage {
   totalTokenCount?: number;
 }
 
-export interface PromptRun {
+export interface AuditRun {
   id: string;
-  promptId: PromptPresetId;
-  label: string;
-  promptUsed: string;
+  agentName: string;
+  periodLabel: string;
+  rawLog: string;
   output: string;
   model: string;
   createdAt: string;
-  usage: TokenUsage | null;
-}
-
-export interface CallRecord {
-  id: string;
-  title: string;
-  accountName: string;
-  contactName: string;
-  createdAt: string;
-  durationSec: number;
-  hasAudioBlob: boolean;
-  audioMimeType?: string;
-  consentConfirmed: boolean;
-  consentScriptRead: boolean;
-  disclosureTimestamp?: string;
-  linkedResearchId?: string;
-  transcript: string;
-  notes: string;
-  promptRuns: PromptRun[];
-  isExample?: boolean;
-}
-
-export interface GroundingSource {
-  title: string;
-  url: string;
-}
-
-export interface ResearchBrief {
-  id: string;
-  company: string;
-  website?: string;
-  prospectRole?: string;
-  focusTopic?: string;
-  createdAt: string;
-  brief: string;
-  sources: GroundingSource[];
-  model: string;
   usage: TokenUsage | null;
   isExample?: boolean;
 }
@@ -72,7 +81,7 @@ export interface ResearchBrief {
 export type BillingCycle = "monthly" | "annual";
 
 export interface PricingTier {
-  id: "solo" | "pro" | "team";
+  id: "squad" | "ops" | "enterprise";
   name: string;
   audience: string;
   monthlyPrice: number;
@@ -80,9 +89,9 @@ export interface PricingTier {
   unitLabel: string;
   highlight?: boolean;
   limits: {
-    recordingHours: string;
-    aiPrompts: string;
-    researchBriefs: string;
+    agents: string;
+    proofChecks: string;
+    aiAudits: string;
     retention: string;
     exportAccess: string;
   };
@@ -90,9 +99,6 @@ export interface PricingTier {
 }
 
 export interface UsageStats {
-  recordedSeconds: number;
-  transcriptionsRun: number;
-  aiPromptsRun: number;
-  researchBriefsRun: number;
+  auditsRun: number;
   totalTokens: number;
 }

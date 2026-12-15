@@ -1,190 +1,180 @@
-import type { CallRecord, PricingTier, PromptPreset, ResearchBrief } from "../types";
+import type { Agent, AuditRun, PricingTier, ProofEntry, ReportedEntry } from "../types";
 
-export const DEFAULT_DISCLOSURE_SCRIPT =
-  "Hi — before we dive in, I'd like to record this call so I can focus on our conversation instead of taking notes. Is that okay with you?";
+export const PERIOD_OPTIONS = ["Week 12", "Week 11", "Week 10", "Month: March"];
 
-export const SIMPLE_PROMPTS: PromptPreset[] = [
+export const SAMPLE_AGENTS: Agent[] = [
   {
-    id: "summary",
-    label: "Call Summary & Next Steps",
-    shortDesc: "3-sentence recap, agreed owners, and open questions.",
-    promptPreview:
-      "Summarize the call in 3 sentences, list agreed next steps with owners, and highlight any open questions.",
+    id: "agent_thabo",
+    name: "Thabo M.",
+    team: "Voice — Telco Account",
+    role: "Senior Voice Agent",
+    createdAt: "2025-03-10T08:00:00.000Z",
   },
   {
-    id: "followup_email",
-    label: "Draft Follow-Up Email",
-    shortDesc: "Under 160 words, plain tone, tied to what was discussed.",
-    promptPreview:
-      "Draft a short, transparent follow-up email (under 160 words) referencing what was discussed and proposing one clear next step.",
+    id: "agent_lerato",
+    name: "Lerato K.",
+    team: "Voice — Telco Account",
+    role: "Voice Agent",
+    createdAt: "2025-03-10T08:00:00.000Z",
   },
   {
-    id: "objections",
-    label: "Objections & Concerns",
-    shortDesc: "Spots buyer pushback and gives an honest response angle.",
-    promptPreview:
-      "List every concern, objection, or risk the buyer raised, quote their phrasing briefly, and suggest a grounded, honest response.",
+    id: "agent_sipho",
+    name: "Sipho D.",
+    team: "Chat — Retail Account",
+    role: "Chat Support Agent",
+    createdAt: "2025-03-10T08:00:00.000Z",
   },
   {
-    id: "bant_check",
-    label: "BANT & Missing Info",
-    shortDesc: "Extracts Budget, Authority, Need, Timeline without guessing.",
-    promptPreview:
-      "Extract Budget, Authority, Need, and Timeline strictly from the call. Clearly label anything not yet discussed as 'Not covered yet'.",
+    id: "agent_nadia",
+    name: "Nadia P.",
+    team: "Back Office — Claims",
+    role: "Claims Processor",
+    createdAt: "2025-03-10T08:00:00.000Z",
+  },
+];
+
+export const SAMPLE_REPORTED: ReportedEntry[] = [
+  {
+    id: "rep_1",
+    agentId: "agent_thabo",
+    periodLabel: "Week 12",
+    reportedHours: 45,
+    reportedTickets: 120,
+    note: "Timesheet submitted via workforce app",
+    createdAt: "2025-03-21T16:00:00.000Z",
+  },
+  {
+    id: "rep_2",
+    agentId: "agent_lerato",
+    periodLabel: "Week 12",
+    reportedHours: 45,
+    reportedTickets: 95,
+    note: "Timesheet submitted via workforce app",
+    createdAt: "2025-03-21T16:05:00.000Z",
+  },
+  {
+    id: "rep_3",
+    agentId: "agent_sipho",
+    periodLabel: "Week 12",
+    reportedHours: 42,
+    reportedTickets: 210,
+    note: "Chat closure count from internal dashboard",
+    createdAt: "2025-03-21T16:10:00.000Z",
+  },
+  {
+    id: "rep_4",
+    agentId: "agent_nadia",
+    periodLabel: "Week 12",
+    reportedHours: 40,
+    reportedTickets: 60,
+    note: "Claims logged in workflow tool",
+    createdAt: "2025-03-21T16:15:00.000Z",
+  },
+];
+
+export const SAMPLE_PROOF: ProofEntry[] = [
+  {
+    id: "proof_1",
+    agentId: "agent_thabo",
+    periodLabel: "Week 12",
+    verifiedHours: 33,
+    verifiedTickets: 74,
+    qaPassRate: 88,
+    evidenceNote: "Call logs + ticket system timestamps sampled by team lead",
+    createdAt: "2025-03-22T09:00:00.000Z",
+  },
+  {
+    id: "proof_2",
+    agentId: "agent_lerato",
+    periodLabel: "Week 12",
+    verifiedHours: 43,
+    verifiedTickets: 91,
+    qaPassRate: 94,
+    evidenceNote: "Call logs match timesheet; 4 calls spot-listened",
+    createdAt: "2025-03-22T09:10:00.000Z",
+  },
+  {
+    id: "proof_3",
+    agentId: "agent_sipho",
+    periodLabel: "Week 12",
+    verifiedHours: 40,
+    verifiedTickets: 205,
+    qaPassRate: 91,
+    evidenceNote: "Chat transcripts export reconciled against dashboard",
+    createdAt: "2025-03-22T09:20:00.000Z",
+  },
+];
+
+export const SAMPLE_AUDITS: AuditRun[] = [
+  {
+    id: "audit_sample",
+    agentName: "Thabo M.",
+    periodLabel: "Week 12",
+    rawLog:
+      "Mon: 9h logged, 31 tickets closed. Tue: 9h logged, 28 tickets. Wed: 9h logged, ticket queue shows 6h active. Thu: 9h logged, 25 tickets, 3 duplicate closures of #8841. Fri: 9h logged, half-day approved leave not deducted.",
+    output:
+      "### Proof-of-Work Score\n**62%** of logged time is backed by verifiable activity.\n\n### What is hidden\n- **12 unverified hours**: Wednesday logs 9h but ticket activity covers only 6h; Friday leave was logged as worked.\n- **3 duplicate closures**: ticket #8841 closed three times, inflating the count by 2.\n- **Verified output**: 74 of 120 reported tickets have independent timestamps.\n\n### Recommended verification\n1. Pull the workforce app's session log for Wednesday and Friday.\n2. Reconcile the leave request against the Friday timesheet.\n3. De-duplicate ticket #8841 before client reporting.",
+    model: "example",
+    createdAt: "2025-03-23T10:00:00.000Z",
+    usage: null,
+    isExample: true,
   },
 ];
 
 export const PRICING_TIERS: PricingTier[] = [
   {
-    id: "solo",
-    name: "Solo Rep",
-    audience: "For individual field & desk reps testing transparent workflows",
+    id: "squad",
+    name: "Squad",
+    audience: "For one team lead making one squad's work visible",
     monthlyPrice: 0,
     annualMonthlyPrice: 0,
-    unitLabel: "Forever free",
-    summary: "Everything needed to record with disclosure, transcribe, and run daily prompts.",
+    unitLabel: "Free forever",
+    summary: "Reveal the gap for a single squad. No card, no setup call.",
     limits: {
-      recordingHours: "5 hours / month",
-      aiPrompts: "40 prompt runs / month",
-      researchBriefs: "10 web-grounded briefs / month",
-      retention: "On-device + 90-day archive",
-      exportAccess: "Full audio, TXT & JSON export ($0)",
+      agents: "Up to 5 agents",
+      proofChecks: "20 proof checks / month",
+      aiAudits: "10 AI log audits / month",
+      retention: "On-device storage",
+      exportAccess: "CSV export",
     },
   },
   {
-    id: "pro",
-    name: "Field Pro",
-    audience: "For active account executives on the road and on calls",
-    monthlyPrice: 19,
-    annualMonthlyPrice: 15,
+    id: "ops",
+    name: "Ops",
+    audience: "For operations managers running several GBS teams",
+    monthlyPrice: 149,
+    annualMonthlyPrice: 119,
     unitLabel: "per user / month",
     highlight: true,
-    summary: "Generous recording, live Google-grounded research, and instant Android sync.",
+    summary: "Multi-team reveals, unlimited proof checks, and AI audits with exportable evidence.",
     limits: {
-      recordingHours: "60 hours / month",
-      aiPrompts: "600 prompt runs / month",
-      researchBriefs: "150 web-grounded briefs / month",
-      retention: "Unlimited local + 3-year cloud backup",
-      exportAccess: "Full audio, TXT, Markdown & CRM webhook",
+      agents: "Up to 50 agents",
+      proofChecks: "Unlimited proof checks",
+      aiAudits: "100 AI log audits / month",
+      retention: "On-device + 12-month archive",
+      exportAccess: "CSV & JSON evidence packs",
     },
   },
   {
-    id: "team",
-    name: "Sales Team",
-    audience: "For transparent sales pods sharing call notes & briefs",
-    monthlyPrice: 39,
-    annualMonthlyPrice: 31,
-    unitLabel: "per active rep / month",
-    summary: "Shared call library, consent audit logs, and free read-only manager seats.",
+    id: "enterprise",
+    name: "Enterprise",
+    audience: "For BPO and GBS sites with client-facing SLA reporting",
+    monthlyPrice: 349,
+    annualMonthlyPrice: 289,
+    unitLabel: "per user / month",
+    summary: "Unlimited agents, site-level reveals, and client-ready proof packs.",
     limits: {
-      recordingHours: "150 hours / rep / month",
-      aiPrompts: "2,000 prompt runs / rep / month",
-      researchBriefs: "400 web-grounded briefs / rep / month",
-      retention: "7-year compliance archive + audit log",
-      exportAccess: "Full export + read-only manager seats free",
+      agents: "Unlimited agents",
+      proofChecks: "Unlimited proof checks",
+      aiAudits: "Unlimited AI log audits",
+      retention: "Configurable retention policy",
+      exportAccess: "Client-ready proof packs & API",
     },
   },
 ];
 
-export const PRICING_COMMITMENTS: Array<{ title: string; detail: string }> = [
-  {
-    title: "No hidden per-minute overage surprises",
-    detail:
-      "If you approach your monthly hours, we notify you at 80% and 100%. Additional transcription is billed at pass-through cost ($0.40/hr) only if you opt in.",
-  },
-  {
-    title: "Zero model training on your customer calls",
-    detail:
-      "Your audio recordings, transcripts, and prospect briefs remain private to your workspace and are never used to train external AI models.",
-  },
-  {
-    title: "Free read-only observer seats",
-    detail:
-      "Sales managers, founders, or solutions engineers reviewing shared transcripts never count as paid seats.",
-  },
-  {
-    title: "Leave anytime with 1-click export",
-    detail:
-      "Download every audio file, transcript, consent timestamp, and research brief in open JSON or plain text at zero cost.",
-  },
-];
-
-export const SAMPLE_RESEARCH: ResearchBrief[] = [
-  {
-    id: "sample-research-1",
-    company: "Northstar Cold Chain Logistics",
-    website: "northstarcoldchain.example",
-    prospectRole: "VP of Fleet Operations",
-    focusTopic: "Reducing refrigerated trailer idle fuel and compliance logging friction",
-    createdAt: "2026-11-24T14:20:00.000Z",
-    model: "gemini-4-hydrogen",
-    usage: null,
-    isExample: true,
-    brief: `### Company Snapshot
-Northstar Cold Chain Logistics operates a regional fleet of temperature-controlled trucks serving grocery distributors and specialty food producers across the Pacific Northwest.
-
-### Recent Updates & Signals
-- Expanding cross-dock depot capacity in Tacoma ahead of Q1 produce contracts.
-- Facing tighter FSMA cold-chain documentation audits from national retail grocers.
-- Drivers have reported frustration with multi-step tablet check-ins at loading bays.
-
-### Likely Priorities for This Role
-- Cutting fuel waste during dock dwell times without risking cargo spoilage.
-- Simplifying driver handoff checklists on ruggedized Android tablets.
-- Getting clear, predictable per-truck pricing with zero surprise hardware fees.
-
-### Discovery Questions
-- How are drivers currently logging pre-trip reefer temperatures on their Android devices?
-- Where do dispatchers lose the most time when a grocer requests a temperature audit trail?
-- If you piloted on 15 trucks first, what metric would prove the rollout paid for itself?`,
-    sources: [],
-  },
-];
-
-export const SAMPLE_CALLS: CallRecord[] = [
-  {
-    id: "sample-call-1",
-    title: "Tacoma Fleet Pilot — Discovery Call",
-    accountName: "Northstar Cold Chain Logistics",
-    contactName: "Elena Vance (VP Fleet Ops)",
-    createdAt: "2026-11-25T09:15:00.000Z",
-    durationSec: 418,
-    hasAudioBlob: false,
-    consentConfirmed: true,
-    consentScriptRead: true,
-    disclosureTimestamp: "2026-11-25T09:15:12.000Z",
-    linkedResearchId: "sample-research-1",
-    notes: "Met Elena right after their morning dispatch standup. Android tablet simplicity is top priority.",
-    isExample: true,
-    transcript: `Rep: Hi Elena — before we dive in, I'd like to record this call so I can focus on our conversation instead of taking notes. Is that okay with you?
-Prospect: Yes, go right ahead. I appreciate you asking first.
-Rep: Thanks. I saw you are expanding the Tacoma cross-dock next quarter. How are your drivers handling temperature logs on their Android tablets today?
-Prospect: Honestly, it is clunky. They have to switch between two apps at the loading bay, and when cell signal drops inside the metal dock, entries get lost. Dispatch spends three hours every Friday chasing missing logs for grocer audits.
-Rep: Three hours every Friday adds up quickly. When you look at fixing that before Q1, what does your timeline and budget look like?
-Prospect: We want to run a 15-truck pilot starting January 10. I can approve up to $600 a month on my own ops budget for a pilot, but anything over $15,000 a year needs our CFO Marcus to sign off. My main worry is hidden per-driver fees or getting locked into an annual contract if the Android app lags offline.
-Rep: Totally fair. Our pilot has flat pricing with offline caching built in, and you can cancel after 30 days. Shall I send a short pilot outline and offline test checklist by Thursday afternoon?
-Prospect: Yes, send that to me and copy our lead dispatcher Carlos. Let's reconnect next Tuesday at 10 AM.`,
-    promptRuns: [],
-  },
-  {
-    id: "sample-call-2",
-    title: "Pacific Roasters — Pricing & Rollout Review",
-    accountName: "Pacific Roasters Supply",
-    contactName: "Devon Brooks (Head of Wholesale)",
-    createdAt: "2026-11-23T16:40:00.000Z",
-    durationSec: 285,
-    hasAudioBlob: false,
-    consentConfirmed: true,
-    consentScriptRead: true,
-    disclosureTimestamp: "2026-11-23T16:40:09.000Z",
-    notes: "Field visit notes recorded in parking lot after warehouse walk-through.",
-    isExample: true,
-    transcript: `Rep: Thanks for walking me through the roastery, Devon. Quick check — is it alright if I record our wrap-up so I capture your rollout numbers accurately?
-Prospect: Sure, no problem.
-Rep: You mentioned having 8 field reps visiting cafes across Seattle and Portland. What is the biggest bottleneck right now after those visits?
-Prospect: Reps jot notes in random phone apps and forget to send follow-ups until Monday. We also tried another call tool last year, and the bill doubled because every manager who logged in to read notes got charged a full seat.
-Rep: That is why we keep read-only observer seats free. For 8 active field reps, you would only pay for those 8 seats, and you can export all transcripts anytime.
-Prospect: Good to hear. We are wrapping up our Q4 budget freeze on December 2nd. If you send a one-page breakdown showing exact monthly vs annual numbers for 8 reps, I will review it with our COO next week.`,
-    promptRuns: [],
-  },
+export const PRICING_COMMITMENTS = [
+  "The reveal is the product: every tier shows the reported-vs-verified gap, no feature paywall on honesty.",
+  "No performance data leaves the device except the log text you explicitly send for an AI audit.",
+  "Flat per-user pricing in Rand. No hidden implementation fees — that would be ironic.",
 ];

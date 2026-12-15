@@ -1,6 +1,6 @@
 {
   "name": "ClearField",
-  "description": "Transparent sales call recording, prospect research, simple AI prompts, and clear pricing for Android and desktop.",
+  "description": "ClearField \u2014 the transparency layer for GBS: reveal hidden agent performance and hidden proof of work.",
   "requestFramePermissions": [
     "microphone"
   ],
