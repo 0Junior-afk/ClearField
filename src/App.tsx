@@ -1,289 +1,198 @@
-import { useEffect, useState } from "react";
-import { FolderOpen, Globe, Mic, Receipt } from "lucide-react";
-import { LibraryView } from "./components/LibraryView";
+import { useEffect, useMemo, useState } from "react";
+import { Eye, Receipt, ScanSearch, Users } from "lucide-react";
+import { AuditView } from "./components/AuditView";
 import { PricingView } from "./components/PricingView";
-import { RecorderView } from "./components/RecorderView";
-import { ResearchView } from "./components/ResearchView";
-import { DEFAULT_DISCLOSURE_SCRIPT } from "./data/presets";
-import { deleteAudioBlob } from "./lib/audioDb";
+import { RevealView } from "./components/RevealView";
+import { RosterView } from "./components/RosterView";
+import { computeTeamReveal, periodLabels } from "./lib/reveal";
 import {
-  loadDisclosureScript,
   loadInitialWorkspace,
-  saveCalls,
-  saveDisclosureScript,
-  saveResearch,
+  saveAgents,
+  saveAudits,
+  saveProof,
+  saveReported,
   saveSelectedTier,
   saveUsage,
 } from "./lib/storage";
-import type { AppTab, CallRecord, PricingTier, ResearchBrief, UsageStats } from "./types";
+import type { AppTab, Agent, AuditRun, ProofEntry, ReportedEntry } from "./types";
 
-const NAV_ITEMS: Array<{ id: AppTab; label: string; mobileLabel: string }> = [
-  { id: "record", label: "Record", mobileLabel: "Record" },
-  { id: "library", label: "Call Library", mobileLabel: "Library" },
-  { id: "research", label: "Research", mobileLabel: "Research" },
-  { id: "pricing", label: "Pricing", mobileLabel: "Pricing" },
+const NAV_ITEMS: Array<{ id: AppTab; label: string; mobileLabel: string; icon: React.ReactNode }> = [
+  { id: "reveal", label: "The Reveal", mobileLabel: "Reveal", icon: <Eye className="h-4 w-4" /> },
+  { id: "roster", label: "Roster & Data", mobileLabel: "Roster", icon: <Users className="h-4 w-4" /> },
+  { id: "audit", label: "Log Audit", mobileLabel: "Audit", icon: <ScanSearch className="h-4 w-4" /> },
+  { id: "pricing", label: "Pricing", mobileLabel: "Pricing", icon: <Receipt className="h-4 w-4" /> },
 ];
 
 export default function App() {
   const [initial] = useState(() => loadInitialWorkspace());
 
-  const [activeTab, setActiveTab] = useState<AppTab>("record");
-  const [calls, setCalls] = useState<CallRecord[]>(initial.calls);
-  const [researchBriefs, setResearchBriefs] = useState<ResearchBrief[]>(initial.research);
-  const [usage, setUsage] = useState<UsageStats>(initial.usage);
-  const [selectedTier, setSelectedTier] = useState<PricingTier["id"]>(initial.selectedTier);
-  const [disclosureScript, setDisclosureScript] = useState<string>(() =>
-    loadDisclosureScript(DEFAULT_DISCLOSURE_SCRIPT)
+  const [activeTab, setActiveTab] = useState<AppTab>("reveal");
+  const [agents, setAgents] = useState<Agent[]>(initial.agents);
+  const [reported, setReported] = useState<ReportedEntry[]>(initial.reported);
+  const [proof, setProof] = useState<ProofEntry[]>(initial.proof);
+  const [audits, setAudits] = useState<AuditRun[]>(initial.audits);
+  const [usage, setUsage] = useState(initial.usage);
+  const [selectedTier, setSelectedTier] = useState(initial.selectedTier);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(
+    () => periodLabels([...initial.reported, ...initial.proof])[0] ?? ""
   );
 
-  const [selectedCallId, setSelectedCallId] = useState<string | null>(
-    initial.calls[0]?.id ?? null
+  useEffect(() => saveAgents(agents), [agents]);
+  useEffect(() => saveReported(reported), [reported]);
+  useEffect(() => saveProof(proof), [proof]);
+  useEffect(() => saveAudits(audits), [audits]);
+  useEffect(() => saveUsage(usage), [usage]);
+  useEffect(() => saveSelectedTier(selectedTier), [selectedTier]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const periods = useMemo(
+    () => periodLabels([...reported, ...proof]),
+    [reported, proof]
   );
-  const [selectedBriefId, setSelectedBriefId] = useState<string | null>(
-    initial.research[0]?.id ?? null
+
+  const effectivePeriod = periods.includes(selectedPeriod)
+    ? selectedPeriod
+    : periods[0] ?? "";
+
+  const reveal = useMemo(
+    () => computeTeamReveal(agents, reported, proof, effectivePeriod),
+    [agents, reported, proof, effectivePeriod]
   );
-  const [prelinkedResearchId, setPrelinkedResearchId] = useState<string>("");
 
-  useEffect(() => {
-    saveCalls(calls);
-  }, [calls]);
+  const handleAddAgent = (agent: Agent) => setAgents((prev) => [...prev, agent]);
 
-  useEffect(() => {
-    saveResearch(researchBriefs);
-  }, [researchBriefs]);
-
-  useEffect(() => {
-    saveUsage(usage);
-  }, [usage]);
-
-  useEffect(() => {
-    saveSelectedTier(selectedTier);
-  }, [selectedTier]);
-
-  const handleUpdateDisclosureScript = (next: string) => {
-    setDisclosureScript(next);
-    saveDisclosureScript(next);
+  const handleRemoveAgent = (agentId: string) => {
+    setAgents((prev) => prev.filter((agent) => agent.id !== agentId));
+    setReported((prev) => prev.filter((entry) => entry.agentId !== agentId));
+    setProof((prev) => prev.filter((entry) => entry.agentId !== agentId));
   };
 
-  const handleCallSaved = (
-    newCall: CallRecord,
-    delta: { seconds: number; transcribed: boolean; tokens: number }
-  ) => {
-    setCalls((prev) => [newCall, ...prev]);
-    setSelectedCallId(newCall.id);
+  const handleAddAudit = (run: AuditRun) => {
+    setAudits((prev) => [run, ...prev]);
     setUsage((prev) => ({
-      ...prev,
-      recordedSeconds: prev.recordedSeconds + delta.seconds,
-      transcriptionsRun: prev.transcriptionsRun + (delta.transcribed ? 1 : 0),
-      totalTokens: prev.totalTokens + delta.tokens,
+      auditsRun: prev.auditsRun + 1,
+      totalTokens: prev.totalTokens + (run.usage?.totalTokenCount ?? 0),
     }));
-    setActiveTab("library");
-  };
-
-  const handleUpdateCall = (updated: CallRecord) => {
-    setCalls((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-  };
-
-  const handleDeleteCall = (id: string) => {
-    setCalls((prev) => {
-      const next = prev.filter((c) => c.id !== id);
-      if (selectedCallId === id) {
-        setSelectedCallId(next[0]?.id ?? null);
-      }
-      return next;
-    });
-    deleteAudioBlob(id).catch(() => undefined);
-  };
-
-  const handleClearExamples = () => {
-    setCalls((prev) => {
-      const next = prev.filter((c) => !c.isExample);
-      setSelectedCallId(next[0]?.id ?? null);
-      return next;
-    });
-    setResearchBriefs((prev) => {
-      const next = prev.filter((b) => !b.isExample);
-      setSelectedBriefId(next[0]?.id ?? null);
-      return next;
-    });
-  };
-
-  const handleBriefCreated = (brief: ResearchBrief, tokens: number) => {
-    setResearchBriefs((prev) => [brief, ...prev]);
-    setSelectedBriefId(brief.id);
-    setUsage((prev) => ({
-      ...prev,
-      researchBriefsRun: prev.researchBriefsRun + 1,
-      totalTokens: prev.totalTokens + tokens,
-    }));
-  };
-
-  const handleDeleteBrief = (id: string) => {
-    setResearchBriefs((prev) => {
-      const next = prev.filter((b) => b.id !== id);
-      if (selectedBriefId === id) {
-        setSelectedBriefId(next[0]?.id ?? null);
-      }
-      return next;
-    });
-  };
-
-  const handleStartRecordingForBrief = (briefId: string) => {
-    setPrelinkedResearchId(briefId);
-    setActiveTab("record");
-  };
-
-  const handleTrackAiUsage = (tokens: number, kind: "prompt" | "transcribe") => {
-    setUsage((prev) => ({
-      ...prev,
-      aiPromptsRun: prev.aiPromptsRun + (kind === "prompt" ? 1 : 0),
-      transcriptionsRun: prev.transcriptionsRun + (kind === "transcribe" ? 1 : 0),
-      totalTokens: prev.totalTokens + tokens,
-    }));
-  };
-
-  const renderNavIcon = (id: AppTab, active: boolean) => {
-    const cls = `w-5 h-5 ${active ? "text-teal-700" : "text-slate-500"}`;
-    switch (id) {
-      case "record":
-        return <Mic className={cls} />;
-      case "library":
-        return <FolderOpen className={cls} />;
-      case "research":
-        return <Globe className={cls} />;
-      case "pricing":
-        return <Receipt className={cls} />;
-    }
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Top Bar: 3-Zone Contract on Desktop, Compact 50px Bar on Mobile */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[50px] lg:h-[64px] flex items-center justify-between gap-8">
-          {/* Zone 1: Single-element brand wordmark */}
-          <button
-            type="button"
-            onClick={() => setActiveTab("record")}
-            className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 rounded"
-          >
-            ClearField
-          </button>
-
-          {/* Zone 2: Clean single-line text links on Desktop */}
-          <nav className="hidden lg:flex items-center gap-7" aria-label="Primary navigation">
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
+    <div className="min-h-screen bg-slate-50">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="flex h-14 items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-700 font-display text-sm font-bold text-white">
+                CF
+              </div>
+              <div className="leading-tight">
+                <div className="font-display text-sm font-bold text-slate-900">ClearField</div>
+                <div className="text-[11px] text-slate-500">GBS · Nothing hidden in the field</div>
+              </div>
+            </div>
+            <nav className="hidden md:flex items-center gap-1">
+              {NAV_ITEMS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                    isActive
-                      ? "text-teal-700 border-teal-700"
-                      : "text-slate-600 border-transparent hover:text-slate-900"
+                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                    activeTab === item.id
+                      ? "bg-teal-50 text-teal-800"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
+                  {item.icon}
                   {item.label}
                 </button>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: Single primary action */}
-          <div className="flex items-center shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab("record")}
-              className="min-h-[38px] lg:min-h-[42px] px-3.5 lg:px-4 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Mic className="w-3.5 h-3.5" />
-              New Recording
-            </button>
+              ))}
+            </nav>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24 lg:pb-12">
-        {activeTab === "record" && (
-          <RecorderView
-            key={prelinkedResearchId || "default-recorder"}
-            researchBriefs={researchBriefs}
-            prelinkedResearchId={prelinkedResearchId}
-            disclosureScript={disclosureScript}
-            onUpdateDisclosureScript={handleUpdateDisclosureScript}
-            onClearPrelink={() => setPrelinkedResearchId("")}
-            onCallSaved={handleCallSaved}
+      <nav className="md:hidden sticky top-14 z-10 border-b border-slate-200 bg-white">
+        <div className="mx-auto max-w-6xl px-2 flex">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={`flex-1 inline-flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition-colors ${
+                activeTab === item.id ? "text-teal-800" : "text-slate-500"
+              }`}
+            >
+              {item.icon}
+              {item.mobileLabel}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {notice && (
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-4">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {notice}
+          </div>
+        </div>
+      )}
+
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-6 pb-safe">
+        {activeTab === "reveal" && (
+          <RevealView
+            reveal={reveal}
+            periodOptions={periods}
+            selectedPeriod={effectivePeriod}
+            onSelectPeriod={setSelectedPeriod}
+            onGoToRoster={() => setActiveTab("roster")}
           />
         )}
-
-        {activeTab === "library" && (
-          <LibraryView
-            calls={calls}
-            researchBriefs={researchBriefs}
-            selectedCallId={selectedCallId}
-            onSelectCall={setSelectedCallId}
-            onUpdateCall={handleUpdateCall}
-            onDeleteCall={handleDeleteCall}
-            onClearExamples={handleClearExamples}
-            onGoRecord={() => setActiveTab("record")}
-            onOpenResearch={() => setActiveTab("research")}
-            onTrackAiUsage={handleTrackAiUsage}
+        {activeTab === "roster" && (
+          <RosterView
+            agents={agents}
+            reported={reported}
+            proof={proof}
+            onAddAgent={handleAddAgent}
+            onRemoveAgent={handleRemoveAgent}
+            onAddReported={(entry) => setReported((prev) => [entry, ...prev])}
+            onRemoveReported={(entryId) =>
+              setReported((prev) => prev.filter((entry) => entry.id !== entryId))
+            }
+            onAddProof={(entry) => setProof((prev) => [entry, ...prev])}
+            onRemoveProof={(entryId) => setProof((prev) => prev.filter((entry) => entry.id !== entryId))}
           />
         )}
-
-        {activeTab === "research" && (
-          <ResearchView
-            briefs={researchBriefs}
-            selectedBriefId={selectedBriefId}
-            onSelectBrief={setSelectedBriefId}
-            onBriefCreated={handleBriefCreated}
-            onDeleteBrief={handleDeleteBrief}
-            onStartRecordingForBrief={handleStartRecordingForBrief}
+        {activeTab === "audit" && (
+          <AuditView
+            agents={agents}
+            audits={audits}
+            onAddAudit={handleAddAudit}
+            onRemoveAudit={(runId) => setAudits((prev) => prev.filter((run) => run.id !== runId))}
+            onAuditError={setNotice}
           />
         )}
-
         {activeTab === "pricing" && (
           <PricingView
             selectedTier={selectedTier}
             onSelectTier={setSelectedTier}
             usage={usage}
-            totalCallsCount={calls.length}
-            totalBriefsCount={researchBriefs.length}
+            agentCount={agents.length}
+            proofCount={proof.length}
           />
         )}
       </main>
 
-      {/* Android-style Thumb-Zone Bottom Navigation Bar (Mobile & Tablet < lg) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
-      >
-        <div className="grid grid-cols-4 h-[60px]">
-          {NAV_ITEMS.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600"
-              >
-                {renderNavIcon(item.id, isActive)}
-                <span
-                  className={`text-[11px] font-medium tracking-tight whitespace-nowrap ${
-                    isActive ? "text-teal-700 font-semibold" : "text-slate-600"
-                  }`}
-                >
-                  {item.mobileLabel}
-                </span>
-              </button>
-            );
-          })}
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-4 text-xs text-slate-500">
+          ClearField — Transparency Layer for South Africa. Starter field: GBS. Data stays on your
+          device; only log text you send is audited.
         </div>
-      </nav>
+      </footer>
     </div>
   );
 }
