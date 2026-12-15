@@ -1,9 +1,6 @@
 {
   "name": "ClearField",
   "description": "ClearField \u2014 the transparency layer for GBS: reveal hidden agent performance and hidden proof of work.",
-  "requestFramePermissions": [
-    "microphone"
-  ],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]

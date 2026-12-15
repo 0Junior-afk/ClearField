@@ -42,8 +42,28 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
+const LEGACY_KEYS = [
+  "clearfield_initialized_v1",
+  "clearfield_calls_v1",
+  "clearfield_research_v1",
+  "clearfield_usage_v1",
+  "clearfield_selected_tier_v1",
+  "clearfield_disclosure_script_v1",
+];
+
+function removeLegacyKeys(): void {
+  try {
+    for (const key of LEGACY_KEYS) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors gracefully
+  }
+}
+
 export function loadInitialWorkspace(): InitialWorkspace {
   try {
+    removeLegacyKeys();
     const initialized = localStorage.getItem(KEYS.initialized);
     if (!initialized) {
       localStorage.setItem(KEYS.initialized, "1");
