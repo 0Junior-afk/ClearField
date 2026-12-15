@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileCheck2, Plus, Trash2, UserPlus } from "lucide-react";
 import { makeId } from "../lib/reveal";
 import { PERIOD_OPTIONS } from "../data/presets";
@@ -71,6 +71,16 @@ export function RosterView({
     qaPassRate: "",
     evidenceNote: "",
   });
+
+  useEffect(() => {
+    const validIds = new Set(agents.map((agent) => agent.id));
+    setReportedForm((prev) =>
+      validIds.has(prev.agentId) ? prev : { ...prev, agentId: agents[0]?.id ?? "" }
+    );
+    setProofForm((prev) =>
+      validIds.has(prev.agentId) ? prev : { ...prev, agentId: agents[0]?.id ?? "" }
+    );
+  }, [agents]);
 
   const agentNameById = (id: string) => agents.find((agent) => agent.id === id)?.name ?? "Unknown agent";
 
